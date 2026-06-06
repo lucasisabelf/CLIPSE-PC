@@ -44,66 +44,58 @@ func Delete(w http.ResponseWriter, r *http.Request) {
 	temp.ExecuteTemplate(w, "Delete", todosOsProdutos)
 }
 
+type productForm struct {
+	descricao string
+	peso      int
+	codigo    int
+	margem    int
+}
+
+func parseProductForm(r *http.Request) (productForm, bool) {
+	var f productForm
+	var err error
+	f.descricao = strings.ToUpper(r.FormValue("descricao"))
+	f.peso, err = strconv.Atoi(r.FormValue("peso"))
+	if err != nil {
+		log.Println("Erro na conversão do peso:", err)
+		return f, false
+	}
+	f.margem, err = strconv.Atoi(r.FormValue("magem"))
+	if err != nil {
+		log.Println("Erro na conversão da margem:", err)
+		return f, false
+	}
+	f.codigo, err = strconv.Atoi(r.FormValue("codigo"))
+	if err != nil {
+		log.Println("Erro na conversão do código:", err)
+		return f, false
+	}
+	return f, true
+}
+
 func Insert(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		formCod := r.FormValue("codigo")
-		descricao := strings.ToUpper(r.FormValue("descricao"))
-		formPeso := r.FormValue("peso")
-		formMargem := r.FormValue("magem")
-
-		peso, err := strconv.Atoi(formPeso)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
+		f, ok := parseProductForm(r)
+		if ok {
+			models.CriaNovoProduto(f.descricao, f.peso, f.codigo, f.margem, "user")
 		}
-
-		margem, err := strconv.Atoi(formMargem)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
-		} else {
-			fmt.Println(margem)
-		}
-
-		codigo, err := strconv.Atoi(formCod)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		models.CriaNovoProduto(descricao, peso, codigo, margem, "user")
 	}
 	http.Redirect(w, r, "/", http.StatusMovedPermanently)
 }
 
 func Edit(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		formCod := r.FormValue("codigo")
-		descricao := strings.ToUpper(r.FormValue("descricao"))
-		formPeso := r.FormValue("peso")
-		formMargem := r.FormValue("magem")
-
-		peso, err := strconv.Atoi(formPeso)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
+		f, ok := parseProductForm(r)
+		if !ok {
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+			return
 		}
-
-		margem, err := strconv.Atoi(formMargem)
+		pluExist, err := models.ExisteProduto(f.codigo)
 		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
-		} else {
-			fmt.Println(margem)
+			log.Println("Erro ao verificar produto:", err)
 		}
-
-		codigo, err := strconv.Atoi(formCod)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		pluExist, err := models.ExisteProduto(codigo)
-		if err != nil {
-			fmt.Println(err)
-		}
-
 		if pluExist {
-			models.EditProduct(descricao, peso, codigo, margem, "user")
+			models.EditProduct(f.descricao, f.peso, f.codigo, f.margem, "user")
 		}
 	}
 	http.Redirect(w, r, "/", http.StatusMovedPermanently)
@@ -111,19 +103,15 @@ func Edit(w http.ResponseWriter, r *http.Request) {
 
 func Drop(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		fmt.Println("Teste")
 		for i := 0; i <= 200; i++ {
-			formName := fmt.Sprintf("plu%d", i)
-			formCod := r.FormValue(formName)
+			formCod := r.FormValue(fmt.Sprintf("plu%d", i))
 			if formCod != "" {
 				codigo, err := strconv.Atoi(formCod)
 				if err != nil {
-					log.Println("Erro na conversão do quantidade:", err)
+					log.Println("Erro na conversão do código:", err)
+					continue
 				}
-				fmt.Println(formCod)
 				models.DeletProduct(codigo)
-			} else {
-				fmt.Println("Nada: ", formName)
 			}
 		}
 	}
